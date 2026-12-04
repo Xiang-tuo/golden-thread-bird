@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta
+    http-equiv="Content-Type"
+    content="text/html; charset=utf-8"
+  >
+  <title>Unity Web Player | Golden Thread Dreamway</title>
+
+  <link
+    rel="shortcut icon"
+    href="TemplateData/favicon.ico"
+  >
+
+  <link
+    rel="stylesheet"
+    href="TemplateData/style.css"
+  >
+
+
+
+  <style>
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background: #000;
+      overscroll-behavior: none;
+      touch-action: none;
+    }
+
+    #unity-container,
+    #unity-fullscreen-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw !important;
+      height: 100vh !important;
+      height: 100dvh !important;
+      padding:
+        env(safe-area-inset-top)
+        env(safe-area-inset-right)
+        env(safe-area-inset-bottom)
+        env(safe-area-inset-left);
+      box-sizing: border-box;
+    }
+
+    #unity-canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    #unity-footer {
+      display: none !important;
+    }
+
+    #landscape-gate {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 28px;
+      padding: 30px;
+      box-sizing: border-box;
+      color: #d4af37;
+      background: #000;
+      font-family:
+        "Microsoft YaHei",
+        "PingFang SC",
+        Arial,
+        sans-serif;
+      text-align: center;
+    }
+
+    #landscape-gate-title {
+      font-size: 42px;
+      line-height: 1.5;
+      font-weight: bold;
+    }
+
+    #landscape-enter {
+      padding: 18px 46px;
+      border: 2px solid #d4af37;
+      border-radius: 12px;
+      color: #111;
+      background: #d4af37;
+      font-size: 30px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    #landscape-gate.hidden {
+      display: none !important;
+    }
+
+    #portrait-notice {
+      position: fixed;
+      inset: 0;
+      z-index: 9998;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 30px;
+      box-sizing: border-box;
+      color: #d4af37;
+      background: #000;
+      font-family:
+        "Microsoft YaHei",
+        "PingFang SC",
+        Arial,
+        sans-serif;
+      font-size: 42px;
+      font-weight: bold;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    @media (orientation: portrait) {
+      #portrait-notice {
+        display: flex;
+      }
+    }
+
+    @media (orientation: landscape) {
+      #portrait-notice {
+        display: none;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div id="landscape-gate">
+    <div id="landscape-gate-title">
+      请将手机横过来<br>
+      然后进入游戏
+    </div>
+
+    <button id="landscape-enter">
+      进入游戏
+    </button>
+  </div>
+
+  <div id="portrait-notice">
+    请旋转手机为横屏
+  </div>
+
+  <div id="unity-container" class="unity-desktop">
+    <div id="unity-fullscreen-container">
+      <canvas
+        id="unity-canvas"
+        width="1920"
+        height="1080"
+        tabindex="-1"
+      ></canvas>
+
+      <div id="unity-loading-container">
+        <div id="unity-loading-bar">
+          <div id="unity-logo"></div>
+
+          <div id="unity-progress-bar-empty">
+            <div id="unity-progress-bar-full"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="unity-warning"></div>
+
+    <div id="unity-footer">
+      <div id="unity-logo-title-footer"></div>
+      <div id="unity-fullscreen-button"></div>
+
+
+      <div id="unity-build-title">
+        Golden Thread Dreamway
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let canvas =
+      document.querySelector("#unity-canvas");
+
+    let fullscreenContainer =
+      document.querySelector(
+        "#unity-fullscreen-container"
+      );
+
+    function unityShowBanner(msg, type) {
+      var warningBanner =
+        document.querySelector("#unity-warning");
+
+      function updateBannerVisibility() {
+        warningBanner.style.display =
+          warningBanner.children.length
+            ? "block"
+            : "none";
+      }
+
+      var div =
+        document.createElement("div");
+
+      div.innerHTML = msg;
+      warningBanner.appendChild(div);
+
+      if (type === "error") {
+        div.style =
+          "background:red;padding:10px;";
+      } else {
+        if (type === "warning") {
+          div.style =
+            "background:yellow;padding:10px;";
+        }
+
+        setTimeout(function () {
+          warningBanner.removeChild(div);
+          updateBannerVisibility();
+        }, 5000);
+      }
+
+      updateBannerVisibility();
+    }
+
+    var buildUrl = "Build";
+
+    var loaderUrl =
+      buildUrl + "/GoldenThread_Bird_WebGL.loader.js";
+
+    var config = {
+      arguments: [],
+
+      dataUrl:
+        buildUrl + "/GoldenThread_Bird_WebGL.data.unityweb",
+
+      frameworkUrl:
+        buildUrl + "/GoldenThread_Bird_WebGL.framework.js.unityweb",
+
+      codeUrl:
+        buildUrl + "/GoldenThread_Bird_WebGL.wasm.unityweb",
+
+
+      streamingAssetsUrl: "StreamingAssets",
+
+      fullscreenElementID:
+        "unity-fullscreen-container",
+
+      companyName:
+        "DefaultCompany",
+
+      productName:
+        "Golden Thread Dreamway",
+
+      productVersion:
+        "1.0",
+
+      showBanner: unityShowBanner
+    };
+
+    /*
+     * 手机浏览器设置。
+     */
+    if (/iPhone|iPad|iPod|Android/i.test(
+          navigator.userAgent
+        )) {
+      var meta =
+        document.createElement("meta");
+
+      meta.name = "viewport";
+
+      meta.content =
+        "width=device-width, " +
+        "height=device-height, " +
+        "initial-scale=1.0, " +
+        "maximum-scale=1.0, " +
+        "user-scalable=no, " +
+        "shrink-to-fit=yes, " +
+        "viewport-fit=cover";
+
+      document
+        .getElementsByTagName("head")[0]
+        .appendChild(meta);
+
+      document.querySelector(
+        "#unity-container"
+      ).className = "unity-mobile";
+
+      canvas.className = "unity-mobile";
+
+      /*
+       * 控制手机渲染分辨率。
+       * 最大限制为两倍像素密度，降低手机 GPU 压力。
+       */
+      config.devicePixelRatio =
+        Math.min(
+          window.devicePixelRatio || 1,
+          2
+        );
+
+    } else {
+      fullscreenContainer.style.width =
+        "1920px";
+
+      fullscreenContainer.style.height =
+        "1080px";
+    }
+
+
+    var script =
+      document.createElement("script");
+
+    script.src = loaderUrl;
+
+    script.onload = function () {
+      const loadingContainer =
+        document.querySelector(
+          "#unity-loading-container"
+        );
+
+      const progressBarFull =
+        document.querySelector(
+          "#unity-progress-bar-full"
+        );
+
+      createUnityInstance(
+        canvas,
+        config,
+        function (progress) {
+          if (progress < 1) {
+            loadingContainer.style.display =
+              "block";
+
+            progressBarFull.style.width =
+              100 * progress + "%";
+          } else {
+            loadingContainer.style.display =
+              "none";
+          }
+        }
+      ).then(function (unityInstance) {
+
+        document.querySelector(
+          "#unity-fullscreen-button"
+        ).onclick = function () {
+          unityInstance.SetFullscreen(1);
+        };
+
+      }).catch(function (message) {
+        alert(message);
+      });
+    };
+
+    document.body.appendChild(script);
+
+    /*
+     * 手机进入按钮。
+     */
+    const landscapeGate =
+      document.querySelector(
+        "#landscape-gate"
+      );
+
+    const landscapeEnterButton =
+      document.querySelector(
+        "#landscape-enter"
+      );
+
+    const isMobileDevice =
+      /iPhone|iPad|iPod|Android/i.test(
+        navigator.userAgent
+      );
+
+    if (isMobileDevice &&
+        landscapeGate != null) {
+      landscapeGate.style.display = "flex";
+    }
+
+    async function enterFullscreenLandscape() {
+      if (landscapeGate != null) {
+        landscapeGate.classList.add(
+          "hidden"
+        );
+      }
+
+      try {
+        const pageElement =
+          document.documentElement;
+
+        if (pageElement.requestFullscreen &&
+            !document.fullscreenElement) {
+          await pageElement
+            .requestFullscreen();
+        }
+      } catch (error) {
+        console.warn(
+          "全屏请求失败：",
+          error
+        );
+      }
+
+      try {
+        if (screen.orientation &&
+            screen.orientation.lock) {
+          await screen.orientation.lock(
+            "landscape"
+          );
+        }
+      } catch (error) {
+        console.warn(
+          "横屏锁定失败：",
+          error
+        );
+      }
+    }
+
+    if (landscapeEnterButton != null) {
+      landscapeEnterButton
+        .addEventListener(
+          "click",
+          enterFullscreenLandscape
+        );
+    }
+
+    function updateLandscapeState() {
+      if (landscapeGate == null)
+        return;
+
+      if (!isMobileDevice) {
+        landscapeGate.style.display =
+          "none";
+
+        return;
+      }
+
+      if (!landscapeGate.classList
+            .contains("hidden")) {
+        landscapeGate.style.display =
+          "flex";
+      }
+    }
+
+    window.addEventListener(
+      "resize",
+      updateLandscapeState
+    );
+
+    window.addEventListener(
+      "orientationchange",
+      function () {
+        setTimeout(
+          updateLandscapeState,
+          200
+        );
+      }
+    );
+
+    updateLandscapeState();
+  </script>
+</body>
+</html>
