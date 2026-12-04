@@ -6,7 +6,7 @@
     http-equiv="Content-Type"
     content="text/html; charset=utf-8"
   >
-  <title>Unity Web Player | Golden Thread Dreamway</title>
+  <title>Unity Web Player | {{{ PRODUCT_NAME }}}</title>
 
   <link
     rel="shortcut icon"
@@ -18,7 +18,17 @@
     href="TemplateData/style.css"
   >
 
+  #if SHOW_DIAGNOSTICS
+  <link
+    rel="stylesheet"
+    href="<<<TemplateData/diagnostics.css>>>"
+  >
+  <script src="<<<TemplateData/diagnostics.js>>>"></script>
+  #endif
 
+  #if DEVELOPMENT_PLAYER
+  <script src="<<<TemplateData/profiler.js>>>"></script>
+  #endif
 
   <style>
     html,
@@ -33,23 +43,35 @@
       touch-action: none;
     }
 
-    #unity-container,
-    #unity-fullscreen-container {
-      position: fixed;
-      inset: 0;
+    #unity-container {
+      position: fixed !important;
+      inset: 0 !important;
       width: 100vw !important;
       height: 100vh !important;
       height: 100dvh !important;
-      padding:
-        env(safe-area-inset-top)
-        env(safe-area-inset-right)
-        env(safe-area-inset-bottom)
-        env(safe-area-inset-left);
+      padding: 0 !important;
       box-sizing: border-box;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      background: #000;
+    }
+
+    #unity-fullscreen-container {
+      position: relative !important;
+      left: 0 !important;
+      top: 0 !important;
+      transform: none !important;
+      flex: none;
+      margin: 0 !important;
+      overflow: hidden;
+      background: #000;
     }
 
     #unity-canvas {
-      display: block;
+      position: absolute !important;
+      inset: 0 !important;
+      display: block !important;
       width: 100% !important;
       height: 100% !important;
     }
@@ -156,8 +178,8 @@
     <div id="unity-fullscreen-container">
       <canvas
         id="unity-canvas"
-        width="1920"
-        height="1080"
+        width="{{{ WIDTH }}}"
+        height="{{{ HEIGHT }}}"
         tabindex="-1"
       ></canvas>
 
@@ -178,9 +200,15 @@
       <div id="unity-logo-title-footer"></div>
       <div id="unity-fullscreen-button"></div>
 
+      #if SHOW_DIAGNOSTICS
+      <img
+        id="diagnostics-icon"
+        src="TemplateData/webmemd-icon.png"
+      >
+      #endif
 
       <div id="unity-build-title">
-        Golden Thread Dreamway
+        {{{ PRODUCT_NAME }}}
       </div>
     </div>
   </div>
@@ -232,20 +260,34 @@
     var buildUrl = "Build";
 
     var loaderUrl =
-      buildUrl + "/GoldenThread_Bird_WebGL.loader.js";
+      buildUrl + "/{{{ LOADER_FILENAME }}}";
 
     var config = {
       arguments: [],
 
+      #if PROGRESSIVE_ASSET_LOADING
+      primaryDataUrls:
+        {{{ JSON.stringify(PRIMARY_DATA_FILES) }}},
+
+      secondaryDataUrls:
+        {{{ JSON.stringify(SECONDARY_DATA_FILES) }}},
+      #else
       dataUrl:
-        buildUrl + "/GoldenThread_Bird_WebGL.data.unityweb",
+        buildUrl + "/{{{ DATA_FILENAME }}}",
+      #endif
 
       frameworkUrl:
-        buildUrl + "/GoldenThread_Bird_WebGL.framework.js.unityweb",
+        buildUrl + "/{{{ FRAMEWORK_FILENAME }}}",
 
+      #if USE_WASM
       codeUrl:
-        buildUrl + "/GoldenThread_Bird_WebGL.wasm.unityweb",
+        buildUrl + "/{{{ CODE_FILENAME }}}",
+      #endif
 
+      #if SYMBOLS_FILENAME
+      symbolsUrl:
+        buildUrl + "/{{{ SYMBOLS_FILENAME }}}",
+      #endif
 
       streamingAssetsUrl: "StreamingAssets",
 
@@ -253,20 +295,17 @@
         "unity-fullscreen-container",
 
       companyName:
-        "DefaultCompany",
+        {{{ JSON.stringify(COMPANY_NAME) }}},
 
       productName:
-        "Golden Thread Dreamway",
+        {{{ JSON.stringify(PRODUCT_NAME) }}},
 
       productVersion:
-        "1.0",
+        {{{ JSON.stringify(PRODUCT_VERSION) }}},
 
       showBanner: unityShowBanner
     };
 
-    /*
-     * 手机浏览器设置。
-     */
     if (/iPhone|iPad|iPod|Android/i.test(
           navigator.userAgent
         )) {
@@ -294,24 +333,44 @@
 
       canvas.className = "unity-mobile";
 
-      /*
-       * 控制手机渲染分辨率。
-       * 最大限制为两倍像素密度，降低手机 GPU 压力。
-       */
       config.devicePixelRatio =
         Math.min(
           window.devicePixelRatio || 1,
           2
         );
 
+      #if SHOW_DIAGNOSTICS
+      let diagnostics_icon =
+        document.getElementById(
+          "diagnostics-icon"
+        );
+
+      diagnostics_icon.style.position =
+        "fixed";
+
+      diagnostics_icon.style.bottom =
+        "10px";
+
+      diagnostics_icon.style.right =
+        "0px";
+
+      canvas.after(diagnostics_icon);
+      #endif
     } else {
       fullscreenContainer.style.width =
-        "1920px";
+        "{{{ WIDTH }}}px";
 
       fullscreenContainer.style.height =
-        "1080px";
+        "{{{ HEIGHT }}}px";
     }
 
+    #if BACKGROUND_FILENAME
+    canvas.style.background =
+      "url('" +
+      buildUrl +
+      "/{{{ BACKGROUND_FILENAME.replace(/'/g, '%27') }}}" +
+      "') center / cover";
+    #endif
 
     var script =
       document.createElement("script");
@@ -345,6 +404,16 @@
           }
         }
       ).then(function (unityInstance) {
+        #if SHOW_DIAGNOSTICS
+        document.getElementById(
+          "diagnostics-icon"
+        ).onclick = function () {
+          unityDiagnostics
+            .openDiagnosticsDiv(
+              unityInstance.GetMetricsInfo
+            );
+        };
+        #endif
 
         document.querySelector(
           "#unity-fullscreen-button"
@@ -352,6 +421,58 @@
           unityInstance.SetFullscreen(1);
         };
 
+        #if DEVELOPMENT_PLAYER
+        var profile =
+          unityProfiler.createButton(
+            unityInstance
+          );
+
+        profile.style.marginLeft = "5px";
+
+        document
+          .querySelector(
+            "#unity-build-title"
+          )
+          .appendChild(profile);
+
+        var quit =
+          document.createElement("button");
+
+        quit.style =
+          "margin-left:5px;" +
+          "background:lightgray;" +
+          "border:none;" +
+          "padding:5px;" +
+          "cursor:pointer";
+
+        quit.innerHTML = "Unload";
+
+        document
+          .querySelector(
+            "#unity-build-title"
+          )
+          .appendChild(quit);
+
+        quit.onclick = function () {
+          unityInstance
+            .Quit()
+            .then(function () {
+              unityProfiler.shutDown();
+
+              document
+                .querySelector(
+                  "#unity-container"
+                )
+                .remove();
+
+              canvas = null;
+              fullscreenContainer = null;
+
+              script.remove();
+              script = null;
+            });
+        };
+        #endif
       }).catch(function (message) {
         alert(message);
       });
@@ -359,9 +480,7 @@
 
     document.body.appendChild(script);
 
-    /*
-     * 手机进入按钮。
-     */
+    /* 横屏进入按钮 */
     const landscapeGate =
       document.querySelector(
         "#landscape-gate"
@@ -418,6 +537,11 @@
           error
         );
       }
+
+      setTimeout(
+        fitUnityGameToScreen,
+        150
+      );
     }
 
     if (landscapeEnterButton != null) {
@@ -462,6 +586,82 @@
     );
 
     updateLandscapeState();
+
+    /* 游戏画面居中并维持 16:9 */
+    function fitUnityGameToScreen() {
+      const root =
+        document.querySelector(
+          "#unity-container"
+        );
+
+      const gameContainer =
+        document.querySelector(
+          "#unity-fullscreen-container"
+        );
+
+      if (root == null ||
+          gameContainer == null) {
+        return;
+      }
+
+      const availableWidth =
+        root.clientWidth;
+
+      const availableHeight =
+        root.clientHeight;
+
+      if (availableWidth <= 0 ||
+          availableHeight <= 0) {
+        return;
+      }
+
+      const scale =
+        Math.min(
+          availableWidth / 16,
+          availableHeight / 9
+        );
+
+      const gameWidth =
+        Math.floor(16 * scale);
+
+      const gameHeight =
+        Math.floor(9 * scale);
+
+      gameContainer.style.width =
+        gameWidth + "px";
+
+      gameContainer.style.height =
+        gameHeight + "px";
+
+      gameContainer.style.position =
+        "relative";
+
+      gameContainer.style.left = "0";
+      gameContainer.style.top = "0";
+
+      gameContainer.style.transform =
+        "none";
+
+      gameContainer.style.margin = "0";
+      gameContainer.style.flex = "none";
+    }
+
+    window.addEventListener(
+      "resize",
+      fitUnityGameToScreen
+    );
+
+    window.addEventListener(
+      "orientationchange",
+      function () {
+        setTimeout(
+          fitUnityGameToScreen,
+          200
+        );
+      }
+    );
+
+    fitUnityGameToScreen();
   </script>
 </body>
 </html>
