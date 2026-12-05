@@ -6,19 +6,33 @@
     http-equiv="Content-Type"
     content="text/html; charset=utf-8"
   >
-  <title>Unity Web Player | Golden Thread Dreamway</title>
+  <meta
+    name="viewport"
+    content="width=device-width, height=device-height, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, shrink-to-fit=yes, viewport-fit=cover"
+  >
+  <meta
+    name="apple-mobile-web-app-capable"
+    content="yes"
+  >
+  <meta
+    name="mobile-web-app-capable"
+    content="yes"
+  >
+  <meta
+    name="apple-mobile-web-app-status-bar-style"
+    content="black"
+  >
+
+  <title>Golden Thread Dreamway</title>
 
   <link
     rel="shortcut icon"
     href="TemplateData/favicon.ico"
   >
-
   <link
     rel="stylesheet"
     href="TemplateData/style.css"
   >
-
-
 
   <style>
     html,
@@ -37,21 +51,92 @@
     #unity-fullscreen-container {
       position: fixed;
       inset: 0;
-      width: 100vw !important;
-      height: 100vh !important;
-      height: 100dvh !important;
-      padding:
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #000;
+    }
+
+    /*
+     * 游戏画面固定保持 16:9。
+     * 屏幕比例不一致时使用黑边，不扩大相机视野。
+     */
+    #game-canvas-area {
+      position: absolute;
+      inset:
         env(safe-area-inset-top)
         env(safe-area-inset-right)
         env(safe-area-inset-bottom)
         env(safe-area-inset-left);
-      box-sizing: border-box;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      background: #000;
     }
 
     #unity-canvas {
+      position: relative;
       display: block;
-      width: 100% !important;
-      height: 100% !important;
+      width: 1920px;
+      height: 1080px;
+      background: #000;
+      outline: none;
+    }
+
+    #unity-loading-container {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(5px);
+      pointer-events: none;
+    }
+
+    #unity-loading-bar {
+      text-align: center;
+    }
+
+    #unity-logo {
+      width: 154px;
+      height: 130px;
+      margin: auto;
+      background:
+        url("TemplateData/unity-logo-dark.png")
+        no-repeat center;
+    }
+
+    #unity-progress-bar-empty {
+      width: 141px;
+      height: 18px;
+      margin: 10px auto 0;
+      background:
+        url("TemplateData/progress-bar-empty-dark.png")
+        no-repeat center;
+    }
+
+    #unity-progress-bar-full {
+      width: 0%;
+      height: 18px;
+      background:
+        url("TemplateData/progress-bar-full-dark.png")
+        no-repeat center;
+    }
+
+    #unity-warning {
+      position: fixed;
+      left: 50%;
+      top: 5%;
+      z-index: 9000;
+      display: none;
+      max-width: 90vw;
+      transform: translateX(-50%);
+      font-family:
+        "Microsoft YaHei",
+        "PingFang SC",
+        Arial,
+        sans-serif;
     }
 
     #unity-footer {
@@ -143,7 +228,10 @@
       然后进入游戏
     </div>
 
-    <button id="landscape-enter">
+    <button
+      id="landscape-enter"
+      type="button"
+    >
       进入游戏
     </button>
   </div>
@@ -152,298 +240,376 @@
     请旋转手机为横屏
   </div>
 
-  <div id="unity-container" class="unity-desktop">
+  <div id="unity-container">
     <div id="unity-fullscreen-container">
-      <canvas
-        id="unity-canvas"
-        width="1920"
-        height="1080"
-        tabindex="-1"
-      ></canvas>
+      <div id="game-canvas-area">
+        <canvas
+          id="unity-canvas"
+          width="1920"
+          height="1080"
+          tabindex="-1"
+        ></canvas>
 
-      <div id="unity-loading-container">
-        <div id="unity-loading-bar">
-          <div id="unity-logo"></div>
+        <div id="unity-loading-container">
+          <div id="unity-loading-bar">
+            <div id="unity-logo"></div>
 
-          <div id="unity-progress-bar-empty">
-            <div id="unity-progress-bar-full"></div>
+            <div id="unity-progress-bar-empty">
+              <div id="unity-progress-bar-full"></div>
+            </div>
           </div>
         </div>
       </div>
     </div>
 
     <div id="unity-warning"></div>
-
-    <div id="unity-footer">
-      <div id="unity-logo-title-footer"></div>
-      <div id="unity-fullscreen-button"></div>
-
-
-      <div id="unity-build-title">
-        Golden Thread Dreamway
-      </div>
-    </div>
   </div>
 
   <script>
-    let canvas =
+    "use strict";
+
+    /*
+     * 每次重新构建并上传 GitHub 后修改这个版本号。
+     * 它用于绕过手机和平板的旧版 Unity 缓存。
+     */
+    var cacheVersion = "2026-12-05-04";
+
+    var canvas =
       document.querySelector("#unity-canvas");
 
-    let fullscreenContainer =
+    var gameCanvasArea =
+      document.querySelector("#game-canvas-area");
+
+    var loadingContainer =
       document.querySelector(
-        "#unity-fullscreen-container"
+        "#unity-loading-container"
       );
 
-    function unityShowBanner(msg, type) {
-      var warningBanner =
-        document.querySelector("#unity-warning");
+    var progressBarFull =
+      document.querySelector(
+        "#unity-progress-bar-full"
+      );
 
-      function updateBannerVisibility() {
-        warningBanner.style.display =
-          warningBanner.children.length
-            ? "block"
-            : "none";
+    var warningBanner =
+      document.querySelector("#unity-warning");
+
+    var landscapeGate =
+      document.querySelector("#landscape-gate");
+
+    var landscapeGateTitle =
+      document.querySelector(
+        "#landscape-gate-title"
+      );
+
+    var landscapeEnterButton =
+      document.querySelector("#landscape-enter");
+
+    var isMobileDevice =
+      /iPhone|iPad|iPod|Android/i.test(
+        navigator.userAgent
+      );
+
+    var isAppleMobile =
+      /iPhone|iPad|iPod/i.test(
+        navigator.userAgent
+      );
+
+    var landscapeEntered = false;
+
+    function addCacheVersion(path) {
+      return (
+        path +
+        "?v=" +
+        encodeURIComponent(cacheVersion)
+      );
+    }
+
+    function fitGameCanvasTo16By9() {
+      var bounds =
+        gameCanvasArea.getBoundingClientRect();
+
+      var availableWidth = Math.max(
+        1,
+        bounds.width
+      );
+
+      var availableHeight = Math.max(
+        1,
+        bounds.height
+      );
+
+      var targetRatio = 16 / 9;
+
+      var width = availableWidth;
+      var height = width / targetRatio;
+
+      if (height > availableHeight) {
+        height = availableHeight;
+        width = height * targetRatio;
       }
 
-      var div =
+      canvas.style.setProperty(
+        "width",
+        Math.floor(width) + "px",
+        "important"
+      );
+
+      canvas.style.setProperty(
+        "height",
+        Math.floor(height) + "px",
+        "important"
+      );
+    }
+
+    function unityShowBanner(message, type) {
+      var banner =
         document.createElement("div");
 
-      div.innerHTML = msg;
-      warningBanner.appendChild(div);
+      banner.textContent = String(message);
+      banner.style.padding = "10px";
+      banner.style.marginBottom = "5px";
+      banner.style.fontFamily =
+        "Arial, sans-serif";
 
       if (type === "error") {
-        div.style =
-          "background:red;padding:10px;";
+        banner.style.background = "#c00";
+        banner.style.color = "#fff";
+      } else if (type === "warning") {
+        banner.style.background = "#ff0";
+        banner.style.color = "#000";
       } else {
-        if (type === "warning") {
-          div.style =
-            "background:yellow;padding:10px;";
-        }
-
-        setTimeout(function () {
-          warningBanner.removeChild(div);
-          updateBannerVisibility();
-        }, 5000);
+        banner.style.background = "#fff";
+        banner.style.color = "#000";
       }
 
-      updateBannerVisibility();
+      warningBanner.appendChild(banner);
+      warningBanner.style.display = "block";
+
+      if (type !== "error") {
+        window.setTimeout(function () {
+          if (banner.parentNode) {
+            banner.parentNode.removeChild(banner);
+          }
+
+          warningBanner.style.display =
+            warningBanner.children.length
+              ? "block"
+              : "none";
+        }, 5000);
+      }
     }
 
     var buildUrl = "Build";
 
-    var loaderUrl =
-      buildUrl + "/GoldenThread_Bird_WebGL.loader.js";
+    var loaderUrl = addCacheVersion(
+      buildUrl +
+      "/GoldenThread_Bird_WebGL.loader.js"
+    );
 
     var config = {
       arguments: [],
 
-      dataUrl:
-        buildUrl + "/GoldenThread_Bird_WebGL.data.unityweb",
+      dataUrl: addCacheVersion(
+        buildUrl +
+        "/GoldenThread_Bird_WebGL.data.unityweb"
+      ),
 
-      frameworkUrl:
-        buildUrl + "/GoldenThread_Bird_WebGL.framework.js.unityweb",
+      frameworkUrl: addCacheVersion(
+        buildUrl +
+        "/GoldenThread_Bird_WebGL.framework.js.unityweb"
+      ),
 
-      codeUrl:
-        buildUrl + "/GoldenThread_Bird_WebGL.wasm.unityweb",
-
+      codeUrl: addCacheVersion(
+        buildUrl +
+        "/GoldenThread_Bird_WebGL.wasm.unityweb"
+      ),
 
       streamingAssetsUrl: "StreamingAssets",
 
       fullscreenElementID:
         "unity-fullscreen-container",
 
-      companyName:
-        "DefaultCompany",
+      companyName: "DefaultCompany",
 
-      productName:
-        "Golden Thread Dreamway",
+      productName: "Golden Thread Dreamway",
 
-      productVersion:
-        "1.0",
+      productVersion: cacheVersion,
 
       showBanner: unityShowBanner
     };
 
     /*
-     * 手机浏览器设置。
+     * iPhone 和 iPad 使用 1 倍内部渲染比例，
+     * 降低 Safari 的 WebGL 内存占用。
+     * 安卓保持 1.5 倍。
      */
-    if (/iPhone|iPad|iPod|Android/i.test(
-          navigator.userAgent
-        )) {
-      var meta =
-        document.createElement("meta");
-
-      meta.name = "viewport";
-
-      meta.content =
-        "width=device-width, " +
-        "height=device-height, " +
-        "initial-scale=1.0, " +
-        "maximum-scale=1.0, " +
-        "user-scalable=no, " +
-        "shrink-to-fit=yes, " +
-        "viewport-fit=cover";
-
-      document
-        .getElementsByTagName("head")[0]
-        .appendChild(meta);
-
-      document.querySelector(
-        "#unity-container"
-      ).className = "unity-mobile";
-
-      canvas.className = "unity-mobile";
-
-      /*
-       * 控制手机渲染分辨率。
-       * 最大限制为两倍像素密度，降低手机 GPU 压力。
-       */
+    if (isMobileDevice) {
       config.devicePixelRatio =
         Math.min(
           window.devicePixelRatio || 1,
-          2
+          isAppleMobile ? 1 : 1.5
         );
-
-    } else {
-      fullscreenContainer.style.width =
-        "1920px";
-
-      fullscreenContainer.style.height =
-        "1080px";
     }
 
+    fitGameCanvasTo16By9();
 
-    var script =
+    window.addEventListener(
+      "resize",
+      fitGameCanvasTo16By9
+    );
+
+    window.addEventListener(
+      "orientationchange",
+      function () {
+        window.setTimeout(
+          fitGameCanvasTo16By9,
+          200
+        );
+      }
+    );
+
+    if (
+      window.visualViewport &&
+      window.visualViewport.addEventListener
+    ) {
+      window.visualViewport.addEventListener(
+        "resize",
+        fitGameCanvasTo16By9
+      );
+    }
+
+    var loaderScript =
       document.createElement("script");
 
-    script.src = loaderUrl;
+    loaderScript.src = loaderUrl;
 
-    script.onload = function () {
-      const loadingContainer =
-        document.querySelector(
-          "#unity-loading-container"
-        );
-
-      const progressBarFull =
-        document.querySelector(
-          "#unity-progress-bar-full"
-        );
-
+    loaderScript.onload = function () {
       createUnityInstance(
         canvas,
         config,
         function (progress) {
           if (progress < 1) {
             loadingContainer.style.display =
-              "block";
+              "flex";
 
             progressBarFull.style.width =
-              100 * progress + "%";
+              (100 * progress) + "%";
           } else {
             loadingContainer.style.display =
               "none";
           }
+
+          fitGameCanvasTo16By9();
         }
-      ).then(function (unityInstance) {
+      )
+        .then(function (unityInstance) {
+          window.unityInstance =
+            unityInstance;
 
-        document.querySelector(
-          "#unity-fullscreen-button"
-        ).onclick = function () {
-          unityInstance.SetFullscreen(1);
-        };
-
-      }).catch(function (message) {
-        alert(message);
-      });
+          fitGameCanvasTo16By9();
+        })
+        .catch(function (error) {
+          alert(
+            "Unity 加载失败：" +
+            error
+          );
+        });
     };
 
-    document.body.appendChild(script);
-
-    /*
-     * 手机进入按钮。
-     */
-    const landscapeGate =
-      document.querySelector(
-        "#landscape-gate"
+    loaderScript.onerror = function () {
+      alert(
+        "Unity loader 加载失败，请检查 Build 文件和缓存版本。"
       );
+    };
 
-    const landscapeEnterButton =
-      document.querySelector(
-        "#landscape-enter"
-      );
+    document.body.appendChild(loaderScript);
 
-    const isMobileDevice =
-      /iPhone|iPad|iPod|Android/i.test(
-        navigator.userAgent
-      );
+    function isLandscapeOrientation() {
+      if (
+        screen.orientation &&
+        screen.orientation.type
+      ) {
+        return screen.orientation.type
+          .startsWith("landscape");
+      }
 
-    if (isMobileDevice &&
-        landscapeGate != null) {
-      landscapeGate.style.display = "flex";
+      return window.innerWidth >
+        window.innerHeight;
     }
 
     async function enterFullscreenLandscape() {
-      if (landscapeGate != null) {
-        landscapeGate.classList.add(
-          "hidden"
-        );
-      }
+      landscapeEntered = true;
+      landscapeGate.classList.add("hidden");
 
       try {
-        const pageElement =
-          document.documentElement;
-
-        if (pageElement.requestFullscreen &&
-            !document.fullscreenElement) {
-          await pageElement
+        if (
+          !document.fullscreenElement &&
+          document.documentElement.requestFullscreen
+        ) {
+          await document.documentElement
             .requestFullscreen();
         }
       } catch (error) {
         console.warn(
-          "全屏请求失败：",
+          "浏览器未允许全屏：",
           error
         );
       }
 
       try {
-        if (screen.orientation &&
-            screen.orientation.lock) {
+        if (
+          screen.orientation &&
+          screen.orientation.lock
+        ) {
           await screen.orientation.lock(
             "landscape"
           );
         }
       } catch (error) {
         console.warn(
-          "横屏锁定失败：",
+          "浏览器不支持自动横屏：",
           error
         );
       }
+
+      window.setTimeout(
+        updateLandscapeState,
+        500
+      );
+
+      window.setTimeout(
+        fitGameCanvasTo16By9,
+        500
+      );
     }
 
-    if (landscapeEnterButton != null) {
-      landscapeEnterButton
-        .addEventListener(
-          "click",
-          enterFullscreenLandscape
-        );
-    }
+    landscapeEnterButton.addEventListener(
+      "click",
+      enterFullscreenLandscape
+    );
 
     function updateLandscapeState() {
-      if (landscapeGate == null)
+      if (!isMobileDevice)
         return;
 
-      if (!isMobileDevice) {
-        landscapeGate.style.display =
-          "none";
-
+      if (!landscapeEntered) {
+        landscapeGate.classList.remove("hidden");
+        landscapeGate.style.display = "flex";
         return;
       }
 
-      if (!landscapeGate.classList
-            .contains("hidden")) {
-        landscapeGate.style.display =
-          "flex";
+      if (!isLandscapeOrientation()) {
+        landscapeGateTitle.innerHTML =
+          "请将手机横过来<br>" +
+          "若没有自动旋转，请手动旋转手机";
+
+        landscapeGate.classList.remove("hidden");
+        landscapeGate.style.display = "flex";
+        return;
       }
+
+      landscapeGate.classList.add("hidden");
+      landscapeGate.style.display = "none";
     }
 
     window.addEventListener(
@@ -454,9 +620,9 @@
     window.addEventListener(
       "orientationchange",
       function () {
-        setTimeout(
+        window.setTimeout(
           updateLandscapeState,
-          200
+          300
         );
       }
     );
