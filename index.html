@@ -51,22 +51,96 @@
     #unity-fullscreen-container {
       position: fixed;
       inset: 0;
-      width: 100vw !important;
-      height: 100vh !important;
-      height: 100dvh !important;
-      padding:
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #000;
+    }
+
+    /*
+     * 游戏画面永远保持 16:9。
+     * 手机比 16:9 更宽时，左右出现黑边；
+     * 手机比 16:9 更高时，上下出现黑边。
+     * 这样相机不会拍到额外场景。
+     */
+    #game-canvas-area {
+      position: absolute;
+      inset:
         env(safe-area-inset-top)
         env(safe-area-inset-right)
         env(safe-area-inset-bottom)
         env(safe-area-inset-left);
-      box-sizing: border-box;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      background: #000;
     }
 
     #unity-canvas {
+      position: relative;
       display: block;
-      width: 100% !important;
-      height: 100% !important;
+      width: 1920px;
+      height: 1080px;
+      max-width: none;
+      max-height: none;
       background: #000;
+      outline: none;
+    }
+
+    #unity-loading-container {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(5px);
+      pointer-events: none;
+    }
+
+    #unity-loading-bar {
+      text-align: center;
+    }
+
+    #unity-logo {
+      width: 154px;
+      height: 130px;
+      margin: auto;
+      background:
+        url("TemplateData/unity-logo-dark.png")
+        no-repeat center;
+    }
+
+    #unity-progress-bar-empty {
+      width: 141px;
+      height: 18px;
+      margin: 10px auto 0;
+      background:
+        url("TemplateData/progress-bar-empty-dark.png")
+        no-repeat center;
+    }
+
+    #unity-progress-bar-full {
+      width: 0%;
+      height: 18px;
+      background:
+        url("TemplateData/progress-bar-full-dark.png")
+        no-repeat center;
+    }
+
+    #unity-warning {
+      position: fixed;
+      left: 50%;
+      top: 5%;
+      z-index: 9000;
+      display: none;
+      max-width: 90vw;
+      transform: translateX(-50%);
+      font-family:
+        "Microsoft YaHei",
+        "PingFang SC",
+        Arial,
+        sans-serif;
     }
 
     #unity-footer {
@@ -158,7 +232,10 @@
       然后进入游戏
     </div>
 
-    <button id="landscape-enter">
+    <button
+      id="landscape-enter"
+      type="button"
+    >
       进入游戏
     </button>
   </div>
@@ -167,54 +244,112 @@
     请旋转手机为横屏
   </div>
 
-  <div
-    id="unity-container"
-    class="unity-desktop"
-  >
+  <div id="unity-container">
     <div id="unity-fullscreen-container">
-      <canvas
-        id="unity-canvas"
-        width="1920"
-        height="1080"
-        tabindex="-1"
-      ></canvas>
+      <div id="game-canvas-area">
+        <canvas
+          id="unity-canvas"
+          width="1920"
+          height="1080"
+          tabindex="-1"
+        ></canvas>
 
-      <div id="unity-loading-container">
-        <div id="unity-loading-bar">
-          <div id="unity-logo"></div>
+        <div id="unity-loading-container">
+          <div id="unity-loading-bar">
+            <div id="unity-logo"></div>
 
-          <div id="unity-progress-bar-empty">
-            <div id="unity-progress-bar-full"></div>
+            <div id="unity-progress-bar-empty">
+              <div id="unity-progress-bar-full"></div>
+            </div>
           </div>
         </div>
       </div>
     </div>
 
     <div id="unity-warning"></div>
-
-    <div id="unity-footer">
-      <div id="unity-logo-title-footer"></div>
-      <div id="unity-fullscreen-button"></div>
-
-      <div id="unity-build-title">
-        Golden Thread Dreamway
-      </div>
-    </div>
   </div>
 
   <script>
     "use strict";
 
+    /*
+     * 每次重新构建上传 GitHub 后修改这个版本号。
+     * 它会绕过手机浏览器和 Unity IndexedDB 的旧缓存。
+     */
+    var cacheVersion = "2026-12-05-02";
+
     var canvas =
       document.querySelector("#unity-canvas");
 
-    var fullscreenContainer =
+    var gameCanvasArea =
+      document.querySelector("#game-canvas-area");
+
+    var loadingContainer =
       document.querySelector(
-        "#unity-fullscreen-container"
+        "#unity-loading-container"
+      );
+
+    var progressBarFull =
+      document.querySelector(
+        "#unity-progress-bar-full"
       );
 
     var warningBanner =
       document.querySelector("#unity-warning");
+
+    var isMobileDevice =
+      /iPhone|iPad|iPod|Android/i.test(
+        navigator.userAgent
+      );
+
+    function addCacheVersion(path) {
+      return (
+        path +
+        "?v=" +
+        encodeURIComponent(cacheVersion)
+      );
+    }
+
+    /*
+     * 强制保持 16:9。
+     * 这样 Unity 的 Camera.aspect 始终约为 1.777...
+     */
+    function fitGameCanvasTo16By9() {
+      var bounds =
+        gameCanvasArea.getBoundingClientRect();
+
+      var availableWidth = Math.max(
+        1,
+        bounds.width
+      );
+
+      var availableHeight = Math.max(
+        1,
+        bounds.height
+      );
+
+      var targetRatio = 16 / 9;
+
+      var width = availableWidth;
+      var height = width / targetRatio;
+
+      if (height > availableHeight) {
+        height = availableHeight;
+        width = height * targetRatio;
+      }
+
+      canvas.style.setProperty(
+        "width",
+        Math.floor(width) + "px",
+        "important"
+      );
+
+      canvas.style.setProperty(
+        "height",
+        Math.floor(height) + "px",
+        "important"
+      );
+    }
 
     function unityShowBanner(message, type) {
       var banner =
@@ -225,7 +360,7 @@
       banner.style.marginBottom = "5px";
 
       if (type === "error") {
-        banner.style.background = "#d22";
+        banner.style.background = "#c00";
         banner.style.color = "#fff";
       } else if (type === "warning") {
         banner.style.background = "#ff0";
@@ -254,24 +389,28 @@
 
     var buildUrl = "Build";
 
-    var loaderUrl =
+    var loaderUrl = addCacheVersion(
       buildUrl +
-      "/GoldenThread_Bird_WebGL.loader.js";
+      "/GoldenThread_Bird_WebGL.loader.js"
+    );
 
     var config = {
       arguments: [],
 
-      dataUrl:
+      dataUrl: addCacheVersion(
         buildUrl +
-        "/GoldenThread_Bird_WebGL.data.unityweb",
+        "/GoldenThread_Bird_WebGL.data.unityweb"
+      ),
 
-      frameworkUrl:
+      frameworkUrl: addCacheVersion(
         buildUrl +
-        "/GoldenThread_Bird_WebGL.framework.js.unityweb",
+        "/GoldenThread_Bird_WebGL.framework.js.unityweb"
+      ),
 
-      codeUrl:
+      codeUrl: addCacheVersion(
         buildUrl +
-        "/GoldenThread_Bird_WebGL.wasm.unityweb",
+        "/GoldenThread_Bird_WebGL.wasm.unityweb"
+      ),
 
       streamingAssetsUrl: "StreamingAssets",
 
@@ -282,45 +421,52 @@
 
       productName: "Golden Thread Dreamway",
 
-      productVersion: "1.0",
+      /*
+       * 这个值也参与 Unity 缓存版本判断。
+       */
+      productVersion: cacheVersion,
 
       showBanner: unityShowBanner
     };
 
-    var isMobileDevice =
-      /iPhone|iPad|iPod|Android/i.test(
-        navigator.userAgent
-      );
-
     if (isMobileDevice) {
-      document.querySelector(
-        "#unity-container"
-      ).className = "unity-mobile";
-
-      canvas.className = "unity-mobile";
-
+      /*
+       * 之前是 2，会生成非常高分辨率的 WebGL Canvas，
+       * 在场景切换时容易造成手机内存峰值过高。
+       */
       config.devicePixelRatio =
         Math.min(
           window.devicePixelRatio || 1,
-          2
+          1.5
         );
-    } else {
-      fullscreenContainer.style.width =
-        "1920px";
-
-      fullscreenContainer.style.height =
-        "1080px";
     }
 
-    var loadingContainer =
-      document.querySelector(
-        "#unity-loading-container"
-      );
+    fitGameCanvasTo16By9();
 
-    var progressBarFull =
-      document.querySelector(
-        "#unity-progress-bar-full"
+    window.addEventListener(
+      "resize",
+      fitGameCanvasTo16By9
+    );
+
+    window.addEventListener(
+      "orientationchange",
+      function () {
+        window.setTimeout(
+          fitGameCanvasTo16By9,
+          200
+        );
+      }
+    );
+
+    if (
+      window.visualViewport &&
+      window.visualViewport.addEventListener
+    ) {
+      window.visualViewport.addEventListener(
+        "resize",
+        fitGameCanvasTo16By9
       );
+    }
 
     var loaderScript =
       document.createElement("script");
@@ -334,7 +480,7 @@
         function (progress) {
           if (progress < 1) {
             loadingContainer.style.display =
-              "block";
+              "flex";
 
             progressBarFull.style.width =
               (100 * progress) + "%";
@@ -342,23 +488,30 @@
             loadingContainer.style.display =
               "none";
           }
+
+          /*
+           * Unity 初始化过程中可能再次改变 Canvas 尺寸。
+           */
+          fitGameCanvasTo16By9();
         }
       )
         .then(function (unityInstance) {
-          document.querySelector(
-            "#unity-fullscreen-button"
-          ).onclick = function () {
-            unityInstance.SetFullscreen(1);
-          };
+          window.unityInstance =
+            unityInstance;
+
+          fitGameCanvasTo16By9();
         })
         .catch(function (error) {
-          alert(error);
+          alert(
+            "Unity 加载失败：" +
+            error
+          );
         });
     };
 
     loaderScript.onerror = function () {
       alert(
-        "Unity loader 加载失败，请检查 Build 文件夹和文件名。"
+        "Unity loader 加载失败，请检查 Build 文件夹和缓存版本号。"
       );
     };
 
@@ -407,6 +560,11 @@
           error
         );
       }
+
+      window.setTimeout(
+        fitGameCanvasTo16By9,
+        200
+      );
     }
 
     landscapeEnterButton.addEventListener(
@@ -426,11 +584,6 @@
         landscapeGate.style.display = "flex";
       }
     }
-
-    window.addEventListener(
-      "resize",
-      updateLandscapeState
-    );
 
     window.addEventListener(
       "orientationchange",
