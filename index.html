@@ -6,19 +6,33 @@
     http-equiv="Content-Type"
     content="text/html; charset=utf-8"
   >
-  <title>Unity Web Player | Golden Thread Dreamway</title>
+  <meta
+    name="viewport"
+    content="width=device-width, height=device-height, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, shrink-to-fit=yes, viewport-fit=cover"
+  >
+  <meta
+    name="apple-mobile-web-app-capable"
+    content="yes"
+  >
+  <meta
+    name="mobile-web-app-capable"
+    content="yes"
+  >
+  <meta
+    name="apple-mobile-web-app-status-bar-style"
+    content="black"
+  >
+
+  <title>Golden Thread Dreamway</title>
 
   <link
     rel="shortcut icon"
     href="TemplateData/favicon.ico"
   >
-
   <link
     rel="stylesheet"
     href="TemplateData/style.css"
   >
-
-
 
   <style>
     html,
@@ -52,6 +66,7 @@
       display: block;
       width: 100% !important;
       height: 100% !important;
+      background: #000;
     }
 
     #unity-footer {
@@ -152,7 +167,10 @@
     请旋转手机为横屏
   </div>
 
-  <div id="unity-container" class="unity-desktop">
+  <div
+    id="unity-container"
+    class="unity-desktop"
+  >
     <div id="unity-fullscreen-container">
       <canvas
         id="unity-canvas"
@@ -178,7 +196,6 @@
       <div id="unity-logo-title-footer"></div>
       <div id="unity-fullscreen-button"></div>
 
-
       <div id="unity-build-title">
         Golden Thread Dreamway
       </div>
@@ -186,124 +203,107 @@
   </div>
 
   <script>
-    let canvas =
+    "use strict";
+
+    var canvas =
       document.querySelector("#unity-canvas");
 
-    let fullscreenContainer =
+    var fullscreenContainer =
       document.querySelector(
         "#unity-fullscreen-container"
       );
 
-    function unityShowBanner(msg, type) {
-      var warningBanner =
-        document.querySelector("#unity-warning");
+    var warningBanner =
+      document.querySelector("#unity-warning");
 
-      function updateBannerVisibility() {
-        warningBanner.style.display =
-          warningBanner.children.length
-            ? "block"
-            : "none";
-      }
-
-      var div =
+    function unityShowBanner(message, type) {
+      var banner =
         document.createElement("div");
 
-      div.innerHTML = msg;
-      warningBanner.appendChild(div);
+      banner.textContent = String(message);
+      banner.style.padding = "10px";
+      banner.style.marginBottom = "5px";
 
       if (type === "error") {
-        div.style =
-          "background:red;padding:10px;";
+        banner.style.background = "#d22";
+        banner.style.color = "#fff";
+      } else if (type === "warning") {
+        banner.style.background = "#ff0";
+        banner.style.color = "#000";
       } else {
-        if (type === "warning") {
-          div.style =
-            "background:yellow;padding:10px;";
-        }
-
-        setTimeout(function () {
-          warningBanner.removeChild(div);
-          updateBannerVisibility();
-        }, 5000);
+        banner.style.background = "#fff";
+        banner.style.color = "#000";
       }
 
-      updateBannerVisibility();
+      warningBanner.appendChild(banner);
+      warningBanner.style.display = "block";
+
+      if (type !== "error") {
+        window.setTimeout(function () {
+          if (banner.parentNode) {
+            banner.parentNode.removeChild(banner);
+          }
+
+          warningBanner.style.display =
+            warningBanner.children.length
+              ? "block"
+              : "none";
+        }, 5000);
+      }
     }
 
     var buildUrl = "Build";
 
     var loaderUrl =
-      buildUrl + "/GoldenThread_Bird_WebGL.loader.js";
+      buildUrl +
+      "/GoldenThread_Bird_WebGL.loader.js";
 
     var config = {
       arguments: [],
 
       dataUrl:
-        buildUrl + "/GoldenThread_Bird_WebGL.data.unityweb",
+        buildUrl +
+        "/GoldenThread_Bird_WebGL.data.unityweb",
 
       frameworkUrl:
-        buildUrl + "/GoldenThread_Bird_WebGL.framework.js.unityweb",
+        buildUrl +
+        "/GoldenThread_Bird_WebGL.framework.js.unityweb",
 
       codeUrl:
-        buildUrl + "/GoldenThread_Bird_WebGL.wasm.unityweb",
-
+        buildUrl +
+        "/GoldenThread_Bird_WebGL.wasm.unityweb",
 
       streamingAssetsUrl: "StreamingAssets",
 
       fullscreenElementID:
         "unity-fullscreen-container",
 
-      companyName:
-        "DefaultCompany",
+      companyName: "DefaultCompany",
 
-      productName:
-        "Golden Thread Dreamway",
+      productName: "Golden Thread Dreamway",
 
-      productVersion:
-        "1.0",
+      productVersion: "1.0",
 
       showBanner: unityShowBanner
     };
 
-    /*
-     * 手机浏览器设置。
-     */
-    if (/iPhone|iPad|iPod|Android/i.test(
-          navigator.userAgent
-        )) {
-      var meta =
-        document.createElement("meta");
+    var isMobileDevice =
+      /iPhone|iPad|iPod|Android/i.test(
+        navigator.userAgent
+      );
 
-      meta.name = "viewport";
-
-      meta.content =
-        "width=device-width, " +
-        "height=device-height, " +
-        "initial-scale=1.0, " +
-        "maximum-scale=1.0, " +
-        "user-scalable=no, " +
-        "shrink-to-fit=yes, " +
-        "viewport-fit=cover";
-
-      document
-        .getElementsByTagName("head")[0]
-        .appendChild(meta);
-
+    if (isMobileDevice) {
       document.querySelector(
         "#unity-container"
       ).className = "unity-mobile";
 
       canvas.className = "unity-mobile";
 
-      /*
-       * 控制手机渲染分辨率。
-       * 最大限制为两倍像素密度，降低手机 GPU 压力。
-       */
       config.devicePixelRatio =
         Math.min(
           window.devicePixelRatio || 1,
           2
         );
-
     } else {
       fullscreenContainer.style.width =
         "1920px";
@@ -312,23 +312,22 @@
         "1080px";
     }
 
+    var loadingContainer =
+      document.querySelector(
+        "#unity-loading-container"
+      );
 
-    var script =
+    var progressBarFull =
+      document.querySelector(
+        "#unity-progress-bar-full"
+      );
+
+    var loaderScript =
       document.createElement("script");
 
-    script.src = loaderUrl;
+    loaderScript.src = loaderUrl;
 
-    script.onload = function () {
-      const loadingContainer =
-        document.querySelector(
-          "#unity-loading-container"
-        );
-
-      const progressBarFull =
-        document.querySelector(
-          "#unity-progress-bar-full"
-        );
-
+    loaderScript.onload = function () {
       createUnityInstance(
         canvas,
         config,
@@ -338,111 +337,93 @@
               "block";
 
             progressBarFull.style.width =
-              100 * progress + "%";
+              (100 * progress) + "%";
           } else {
             loadingContainer.style.display =
               "none";
           }
         }
-      ).then(function (unityInstance) {
-
-        document.querySelector(
-          "#unity-fullscreen-button"
-        ).onclick = function () {
-          unityInstance.SetFullscreen(1);
-        };
-
-      }).catch(function (message) {
-        alert(message);
-      });
+      )
+        .then(function (unityInstance) {
+          document.querySelector(
+            "#unity-fullscreen-button"
+          ).onclick = function () {
+            unityInstance.SetFullscreen(1);
+          };
+        })
+        .catch(function (error) {
+          alert(error);
+        });
     };
 
-    document.body.appendChild(script);
-
-    /*
-     * 手机进入按钮。
-     */
-    const landscapeGate =
-      document.querySelector(
-        "#landscape-gate"
+    loaderScript.onerror = function () {
+      alert(
+        "Unity loader 加载失败，请检查 Build 文件夹和文件名。"
       );
+    };
 
-    const landscapeEnterButton =
-      document.querySelector(
-        "#landscape-enter"
-      );
+    document.body.appendChild(loaderScript);
 
-    const isMobileDevice =
-      /iPhone|iPad|iPod|Android/i.test(
-        navigator.userAgent
-      );
+    var landscapeGate =
+      document.querySelector("#landscape-gate");
 
-    if (isMobileDevice &&
-        landscapeGate != null) {
+    var landscapeEnterButton =
+      document.querySelector("#landscape-enter");
+
+    if (isMobileDevice) {
       landscapeGate.style.display = "flex";
     }
 
     async function enterFullscreenLandscape() {
-      if (landscapeGate != null) {
-        landscapeGate.classList.add(
-          "hidden"
-        );
-      }
+      landscapeGate.classList.add("hidden");
 
       try {
-        const pageElement =
-          document.documentElement;
-
-        if (pageElement.requestFullscreen &&
-            !document.fullscreenElement) {
-          await pageElement
+        if (
+          !document.fullscreenElement &&
+          document.documentElement.requestFullscreen
+        ) {
+          await document.documentElement
             .requestFullscreen();
         }
       } catch (error) {
         console.warn(
-          "全屏请求失败：",
+          "浏览器未允许全屏：",
           error
         );
       }
 
       try {
-        if (screen.orientation &&
-            screen.orientation.lock) {
+        if (
+          screen.orientation &&
+          screen.orientation.lock
+        ) {
           await screen.orientation.lock(
             "landscape"
           );
         }
       } catch (error) {
         console.warn(
-          "横屏锁定失败：",
+          "浏览器未允许锁定横屏：",
           error
         );
       }
     }
 
-    if (landscapeEnterButton != null) {
-      landscapeEnterButton
-        .addEventListener(
-          "click",
-          enterFullscreenLandscape
-        );
-    }
+    landscapeEnterButton.addEventListener(
+      "click",
+      enterFullscreenLandscape
+    );
 
     function updateLandscapeState() {
-      if (landscapeGate == null)
+      if (!isMobileDevice)
         return;
 
-      if (!isMobileDevice) {
-        landscapeGate.style.display =
-          "none";
-
-        return;
-      }
-
-      if (!landscapeGate.classList
-            .contains("hidden")) {
-        landscapeGate.style.display =
-          "flex";
+      if (
+        !landscapeGate.classList.contains(
+          "hidden"
+        )
+      ) {
+        landscapeGate.style.display = "flex";
       }
     }
 
@@ -454,7 +435,7 @@
     window.addEventListener(
       "orientationchange",
       function () {
-        setTimeout(
+        window.setTimeout(
           updateLandscapeState,
           200
         );
